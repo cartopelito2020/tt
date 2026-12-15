@@ -149,3 +149,17 @@ Guardar $det 'defender_detecciones'
 Seccion 'Resumen'
 $resumen.GetEnumerator() | ForEach-Object { '{0,-32} {1}' -f $_.Key, $_.Value }
 Write-Host "`nCSV en: $Salida"
+
+
+Import-Module WebAdministration
+# Nivel servidor
+Get-WebConfiguration system.web/machineKey -PSPath 'MACHINE/WEBROOT' |
+  Select validation, decryption, validationKey, decryptionKey
+# Cada sitio (lo que realmente se aplica)
+Get-Website | % {
+  $c = Get-WebConfiguration system.web/machineKey -PSPath "IIS:\Sites\$($_.Name)"
+  [pscustomobject]@{ Sitio=$_.Name; Validation=$c.validationKey; Decryption=$c.decryptionKey }
+} | Format-Table -AutoSize
+# Buscar machineKey escritas en cualquier web.config de los sitios
+Get-Website | % { Get-ChildItem $_.PhysicalPath -Recurse -Filter web.config -EA 0 | Select-String machineKey } |
+  Select Path, LineNumber
